@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ukrainian-English Word Game</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            color: #e0e0e0;
+        }
+        .container {
+            background: #0f3460;
+            border-radius: 20px;
+            padding: 30px 25px;
+            max-width: 550px;
+            width: 100%;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+        h1 { font-size: 1.6em; margin-bottom: 5px; color: #e94560; }
+        .sub { font-size: 0.85em; color: #a0a0b0; margin-bottom: 20px; }
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            font-size: 0.95em;
+        }
+        .stats span {
+            background: #1a1a2e;
+            padding: 8px 16px;
+            border-radius: 25px;
+        }
+        .stats .score { color: #4ecca3; font-weight: bold; }
+        .stats .total { color: #e94560; font-weight: bold; }
+        .word-card {
+            background: #1a1a2e;
+            border-radius: 15px;
+            padding: 30px 20px;
+            margin-bottom: 20px;
+            border: 2px solid #e94560;
+        }
+        .word-ukr {
+            font-size: 2em;
+            font-weight: bold;
+            color: #ffffff;
+            margin-bottom: 5px;
+        }
+        .word-hint {
+            font-size: 0.8em;
+            color: #8888aa;
+            margin-bottom: 10px;
+        }
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        input {
+            flex: 1;
+            padding: 14px 18px;
+            border-radius: 30px;
+            border: 2px solid #333366;
+            background: #1a1a2e;
+            color: #fff;
+            font-size: 1.1em;
+            outline: none;
+            transition: border 0.3s;
+        }
+        input:focus { border-color: #e94560; }
+        button {
+            padding: 14px 24px;
+            border-radius: 30px;
+            border: none;
+            background: #e94560;
+            color: #fff;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.1s;
+        }
+        button:hover { background: #c73650; }
+        button:active { transform: scale(0.96); }
+        button.secondary { background: #333366; margin: 5px; }
+        .feedback {
+            min-height: 40px;
+            font-size: 1em;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .feedback.correct { color: #4ecca3; }
+        .feedback.wrong { color: #e94560; }
+        .progress {
+            width: 100%;
+            height: 8px;
+            background: #1a1a2e;
+            border-radius: 10px;
+            margin: 15px 0;
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            background: #4ecca3;
+            border-radius: 10px;
+            transition: width 0.4s;
+        }
+        .toggle-group {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        .toggle-group button {
+            font-size: 0.8em;
+            padding: 8px 14px;
+        }
+        .toggle-group button.active { background: #4ecca3; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🇺🇦 → 🇬🇧 Word Game</h1>
+    <p class="sub">Викладач каже українською — ти відповідаєш англійською</p>
+
+    <div class="stats">
+        <span>✅ Рахунок: <span class="score" id="score">0</span></span>
+        <span>📋 Слів: <span class="total" id="total">0</span></span>
+    </div>
+
+    <div class="progress">
+        <div class="progress-bar" id="progressBar" style="width: 0%"></div>
+    </div>
+
+    <div class="word-card">
+        <div class="word-ukr" id="wordUkr">----</div>
+        <div class="word-hint" id="wordHint"></div>
+    </div>
+
+    <div class="input-group">
+        <input type="text" id="answerInput" placeholder="введи англійський переклад..." autocomplete="off">
+        <button onclick="checkAnswer()">✔</button>
+    </div>
+    <button class="secondary" onclick="skipWord()">Пропустити ⏭</button>
+
+    <div class="feedback" id="feedback"></div>
+
+    <div class="toggle-group">
+        <button id="btnAll" class="active" onclick="setMode('all')">📚 Всі слова</button>
+        <button id="btnMain" onclick="setMode('main')">🔤 Основні (75)</button>
+        <button id="btnSynAnt" onclick="setMode('synant')">🔄 Синоніми/Антоніми (30)</button>
+    </div>
+</div>
+
+<script>
+// ========== СЛОВА ==========
+// Основные 75 слов
+const mainWords = [
+    { ukr: "нещасний, жалюгідний", eng: ["miserable", "unhappy", "sad"], type: "main", id: 1 },
+    { ukr: "розлючений", eng: ["enraged", "furious", "angry"], type: "main", id: 2 },
+    { ukr: "життєрадісний, повний сил", eng: ["exuberant", "energetic", "lively"], type: "main", id: 3 },
+    { ukr: "ніжність, тепле почуття", eng: ["tenderness", "softness", "affection"], type: "main", id: 4 },
+    { ukr: "самотній", eng: ["lonely", "lonesome", "isolated"], type: "main", id: 5 },
+    { ukr: "невиправний", eng: ["incorrigible", "incurable", "unreformable"], type: "main", id: 6 },
+    { ukr: "тривожний, сумний", eng: ["distressing", "upsetting", "painful"], type: "main", id: 7 },
+    { ukr: "безнадійний", eng: ["hopeless", "desperate", "futile"], type: "main", id: 8 },
+    { ukr: "вдячність", eng: ["gratitude", "thankfulness", "appreciation"], type: "main", id: 9 },
+    { ukr: "приголомшений, спантеличений", eng: ["bewildered", "confused", "puzzled"], type: "main", id: 10 },
+    { ukr: "терпіння", eng: ["patience"], type: "main", id: 11 },
+    { ukr: "безпорадний", eng: ["ineffectual"], type: "main", id: 12 },
+    { ukr: "побожний, благочестивий", eng: ["pious"], type: "main", id: 13 },
+    { ukr: "покірність долі, упокорення", eng: ["resignation"], type: "main", id: 14 },
+    { ukr: "фінансовий резерв, запас", eng: ["margin"], type: "main", id: 15 },
+    { ukr: "дотеп, гострий жарт", eng: ["witticism"], type: "main", id: 16 },
+    { ukr: "приголомшено, як у тумані", eng: ["dazedly"], type: "main", id: 17 },
+    { ukr: "мигдалики (гланди)", eng: ["tonsils"], type: "main", id: 18 },
+    { ukr: "відчуття повноти життя", eng: ["alivedness"], type: "main", id: 19 },
+    { ukr: "ланч, офіційний обід", eng: ["luncheon"], type: "main", id: 20 },
+    { ukr: "придане нареченої", eng: ["trousseau"], type: "main", id: 21 },
+    { ukr: "чистилище", eng: ["purgatory"], type: "main", id: 22 },
+    { ukr: "розпочинати", eng: ["commence"], type: "main", id: 23 },
+    { ukr: "хитромудрий, спритний", eng: ["cunning"], type: "main", id: 24 },
+    { ukr: "траур", eng: ["mourning"], type: "main", id: 25 },
+    { ukr: "реформатор", eng: ["reformer"], type: "main", id: 26 },
+    { ukr: "скасовувати, анулювати", eng: ["abolish"], type: "main", id: 27 },
+    { ukr: "проповідь", eng: ["sermon"], type: "main", id: 28 },
+    { ukr: "віросповідання, конфесія", eng: ["denomination"], type: "main", id: 29 },
+    { ukr: "мужній", eng: ["manly"], type: "main", id: 30 },
+    { ukr: "зусилля, старанність", eng: ["application"], type: "main", id: 31 },
+    { ukr: "прощавайте", eng: ["farewell"], type: "main", id: 32 },
+    { ukr: "слухняний, виконавчий", eng: ["dutiful"], type: "main", id: 33 },
+    { ukr: "покірний", eng: ["obedient"], type: "main", id: 34 },
+    { ukr: "утомливий, виснажливий", eng: ["weary"], type: "main", id: 35 },
+    { ukr: "обкрадений, позбавлений", eng: ["robbed"], type: "main", id: 36 },
+    { ukr: "обурений, ображений", eng: ["resentful"], type: "main", id: 37 },
+    { ukr: "вигідна позиція для огляду", eng: ["vantage point"], type: "main", id: 38 },
+    { ukr: "бачення, ракурс", eng: ["perspective"], type: "main", id: 39 },
+    { ukr: "звиклий до чогось", eng: ["accustomed"], type: "main", id: 40 },
+    { ukr: "притуплений, заглушений", eng: ["deadened"], type: "main", id: 41 },
+    { ukr: "прив'язаність, любов", eng: ["affection"], type: "main", id: 42 },
+    { ukr: "присутність", eng: ["presence"], type: "main", id: 43 },
+    { ukr: "прикрашання, вшанування присутністю", eng: ["embellishing"], type: "main", id: 44 },
+    { ukr: "важке випробування, мука", eng: ["ordeal"], type: "main", id: 45 },
+    { ukr: "блукання, ходіння пішки", eng: ["tramping"], type: "main", id: 46 },
+    { ukr: "вичерпно, досконально", eng: ["exhaustively"], type: "main", id: 47 },
+    { ukr: "залишений; відмовився від", eng: ["abandoned"], type: "main", id: 48 },
+    { ukr: "романтизм", eng: ["romanticism"], type: "main", id: 49 },
+    { ukr: "пихатий, тщеславний", eng: ["conceited"], type: "main", id: 50 },
+    { ukr: "почуття, душевна вразливість", eng: ["sensibilities"], type: "main", id: 51 },
+    { ukr: "збуджений, збаламучений", eng: ["wrought up"], type: "main", id: 52 },
+    { ukr: "підозра", eng: ["suspicion"], type: "main", id: 53 },
+    { ukr: "зник", eng: ["disappeared"], type: "main", id: 54 },
+    { ukr: "випускна церемонія", eng: ["commencement"], type: "main", id: 55 },
+    { ukr: "познайомитися", eng: ["make acquaintance"], type: "main", id: 56 },
+    { ukr: "сприятливий, такий що сприяє", eng: ["conducive"], type: "main", id: 57 },
+    { ukr: "відсутній, якого бракує", eng: ["lacking"], type: "main", id: 58 },
+    { ukr: "похований; забутий назавжди", eng: ["buried"], type: "main", id: 59 },
+    { ukr: "суперечка, сварка", eng: ["quarrel"], type: "main", id: 60 },
+    { ukr: "абсолютно обезсилений", eng: ["limp all over"], type: "main", id: 61 },
+    { ukr: "презирливий, зарозумілий", eng: ["sniffy"], type: "main", id: 62 },
+    { ukr: "лаяти, сварити", eng: ["scold"], type: "main", id: 63 },
+    { ukr: "послужливий, люб'язний", eng: ["obliging"], type: "main", id: 64 },
+    { ukr: "бурчить, нарікає", eng: ["grumbles"], type: "main", id: 65 },
+    { ukr: "той, що погіршується", eng: ["deteriorating"], type: "main", id: 66 },
+    { ukr: "очевидно, безумовно", eng: ["evidently"], type: "main", id: 67 },
+    { ukr: "довірливий, відкритий", eng: ["confiding"], type: "main", id: 68 },
+    { ukr: "вимогливий", eng: ["demanding"], type: "main", id: 69 },
+    { ukr: "яка влаштувалася, осіла", eng: ["settled"], type: "main", id: 70 },
+    { ukr: "жахливий, противний", eng: ["horrid"], type: "main", id: 71 },
+    { ukr: "абсолютний відчай", eng: ["sheer desperation"], type: "main", id: 72 },
+    { ukr: "особистий, приватний", eng: ["private"], type: "main", id: 73 },
+    { ukr: "апатичний, байдужий", eng: ["apathetic"], type: "main", id: 74 },
+    { ukr: "товариський, приємний", eng: ["companionable"], type: "main", id: 75 }
+];
+
+// Синонимы и антонимы (30 слов от первых 10)
+const synAntWords = [
+    { ukr: "нещасний (син)", eng: ["unhappy", "miserable"], type: "synonym", parent: 1 },
+    { ukr: "сумний (син)", eng: ["sad", "miserable"], type: "synonym", parent: 1 },
+    { ukr: "життєрадісний (ант)", eng: ["cheerful"], type: "antonym", parent: 1 },
+    { ukr: "розлючений, лютий (син)", eng: ["furious", "enraged"], type: "synonym", parent: 2 },
+    { ukr: "злий (син)", eng: ["angry", "enraged"], type: "synonym", parent: 2 },
+    { ukr: "спокійний (ант)", eng: ["calm"], type: "antonym", parent: 2 },
+    { ukr: "енергійний (син)", eng: ["energetic", "exuberant"], type: "synonym", parent: 3 },
+    { ukr: "жвавий (син)", eng: ["lively", "exuberant"], type: "synonym", parent: 3 },
+    { ukr: "пригнічений (ант)", eng: ["depressed"], type: "antonym", parent: 3 },
+    { ukr: "м'якість (син)", eng: ["softness", "tenderness"], type: "synonym", parent: 4 },
+    { ukr: "прив'язаність (син)", eng: ["affection", "tenderness"], type: "synonym", parent: 4 },
+    { ukr: "жорстокість (ант)", eng: ["cruelty"], type: "antonym", parent: 4 },
+    { ukr: "усамітнений (син)", eng: ["lonesome", "lonely"], type: "synonym", parent: 5 },
+    { ukr: "ізольований (син)", eng: ["isolated", "lonely"], type: "synonym", parent: 5 },
+    { ukr: "у супроводі (ант)", eng: ["accompanied"], type: "antonym", parent: 5 },
+    { ukr: "невиліковний (син)", eng: ["incurable", "incorrigible"], type: "synonym", parent: 6 },
+    { ukr: "безнадійний (син)", eng: ["unreformable", "incorrigible"], type: "synonym", parent: 6 },
+    { ukr: "керований (ант)", eng: ["manageable"], type: "antonym", parent: 6 },
+    { ukr: "тривожний, неприємний (син)", eng: ["upsetting", "distressing"], type: "synonym", parent: 7 },
+    { ukr: "болючий (син)", eng: ["painful", "distressing"], type: "synonym", parent: 7 },
+    { ukr: "заспокійливий (ант)", eng: ["comforting"], type: "antonym", parent: 7 },
+    { ukr: "відчайдушний (син)", eng: ["desperate", "hopeless"], type: "synonym", parent: 8 },
+    { ukr: "марний (син)", eng: ["futile", "hopeless"], type: "synonym", parent: 8 },
+    { ukr: "сповнений надії (ант)", eng: ["hopeful"], type: "antonym", parent: 8 },
+    { ukr: "вдячність (син)", eng: ["thankfulness", "gratitude"], type: "synonym", parent: 9 },
+    { ukr: "визнання (син)", eng: ["appreciation", "gratitude"], type: "synonym", parent: 9 },
+    { ukr: "невдячність (ант)", eng: ["ungratefulness"], type: "antonym", parent: 9 },
+    { ukr: "спантеличений (син)", eng: ["confused", "bewildered"], type: "synonym", parent: 10 },
+    { ukr: "збитий з пантелику (син)", eng: ["puzzled", "bewildered"], type: "synonym", parent: 10 },
+    { ukr: "ясний розумом (ант)", eng: ["clear-headed"], type: "antonym", parent: 10 }
+];
+
+let allWords = [...mainWords, ...synAntWords];
+let currentPool = [...allWords];
+let currentWord = null;
+let score = 0;
+let totalAsked = 0;
+let mode = 'all';
+
+function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+}
+
+shuffle(currentPool);
+
+function setMode(m) {
+    mode = m;
+    score = 0;
+    totalAsked = 0;
+    document.getElementById('score').textContent = '0';
+    document.getElementById('total').textContent = '0';
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('feedback').textContent = '';
+    document.getElementById('feedback').className = 'feedback';
+
+    if (mode === 'all') currentPool = [...allWords];
+    else if (mode === 'main') currentPool = [...mainWords];
+    else if (mode === 'synant') currentPool = [...synAntWords];
+    shuffle(currentPool);
+
+    document.getElementById('btnAll').classList.remove('active');
+    document.getElementById('btnMain').classList.remove('active');
+    document.getElementById('btnSynAnt').classList.remove('active');
+    if (mode === 'all') document.getElementById('btnAll').classList.add('active');
+    if (mode === 'main') document.getElementById('btnMain').classList.add('active');
+    if (mode === 'synant') document.getElementById('btnSynAnt').classList.add('active');
+
+    document.getElementById('total').textContent = currentPool.length;
+    nextWord();
+}
+
+function nextWord() {
+    if (currentPool.length === 0) {
+        document.getElementById('wordUkr').textContent = '🎉 Готово!';
+        document.getElementById('wordHint').textContent = 'Ти вивчила всі слова в цій категорії!';
+        document.getElementById('answerInput').disabled = true;
+        return;
+    }
+    currentWord = currentPool.pop();
+    document.getElementById('wordUkr').textContent = currentWord.ukr;
+    let hint = '';
+    if (currentWord.type === 'synonym') hint = '(синонім)';
+    else if (currentWord.type === 'antonym') hint = '(антонім)';
+    else if (currentWord.type === 'main' && currentWord.eng.length > 1) hint = '(основне + синоніми)';
+    document.getElementById('wordHint').textContent = hint;
+    document.getElementById('answerInput').value = '';
+    document.getElementById('answerInput').disabled = false;
+    document.getElementById('answerInput').focus();
+    document.getElementById('feedback').textContent = '';
+    document.getElementById('feedback').className = 'feedback';
+}
+
+function checkAnswer() {
+    if (!currentWord || document.getElementById('answerInput').disabled) return;
+    const userAnswer = document.getElementById('answerInput').value.trim().toLowerCase();
+    const correctAnswers = currentWord.eng.map(w => w.toLowerCase());
+
+    totalAsked++;
+    if (correctAnswers.includes(userAnswer)) {
+        score++;
+        document.getElementById('feedback').textContent = '✅ Правильно!';
+        document.getElementById('feedback').className = 'feedback correct';
+    } else {
+        document.getElementById('feedback').textContent = `❌ Правильно: ${currentWord.eng[0]}`;
+        document.getElementById('feedback').className = 'feedback wrong';
+    }
+
+    document.getElementById('score').textContent = score;
+    document.getElementById('total').textContent = totalAsked;
+
+    const totalInPool = (mode === 'all') ? allWords.length :
+                        (mode === 'main') ? mainWords.length : synAntWords.length;
+    const progress = ((totalAsked) / totalInPool) * 100;
+    document.getElementById('progressBar').style.width = Math.min(progress, 100) + '%';
+
+    setTimeout(nextWord, 1200);
+}
+
+function skipWord() {
+    if (!currentWord || document.getElementById('answerInput').disabled) return;
+    document.getElementById('feedback').textContent = `⏭ Правильно: ${currentWord.eng[0]}`;
+    document.getElementById('feedback').className = 'feedback wrong';
+    totalAsked++;
+    document.getElementById('total').textContent = totalAsked;
+    setTimeout(nextWord, 800);
+}
+
+document.getElementById('answerInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') checkAnswer();
+});
+
+document.getElementById('total').textContent = currentPool.length;
+nextWord();
+</script>
+
+</body>
+</html>
